@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>الضومنة — قهوة المنيا</title>
-<!-- domino-minya v8 preview8-fix: #app overflow clip, scroll reset on start/resize, decorative layers contained -->
+<!-- domino-minya v8 preview10-fix: footer label 8, narrow actions row, opponent hand clipped to board -->
 <meta name="description" content="قعدة ضومنة بلدي من قلب المنيا — العب على ترابيزة القهوة، والقهوجي حاضر بالطلبات والتعليقات.">
 <meta property="og:title" content="الضومنة — قهوة المنيا">
 <meta property="og:description" content="قعدة رجالة... واللعب للجدعان. ضومنة مصرية على ترابيزة قهوة بلدي.">
@@ -75,6 +75,7 @@ input[type=text],input[type=number]{width:100%;min-height:46px;border-radius:12p
 .act{min-height:46px;border-radius:13px;border:1px solid rgba(213,164,78,.5);background:rgba(40,28,22,.78);color:var(--cream);font-size:14px;font-weight:800;padding:4px 9px}
 .act.main{background:linear-gradient(180deg,#E3B45F,var(--gold));color:var(--dark);border:0}
 #turnMsg{flex:1;text-align:center;font-weight:900;font-size:15px;text-shadow:0 2px 6px #000;min-width:0}
+@media (max-width:430px){#actions{gap:5px;padding:4px 6px}.act{font-size:12px;padding:4px 7px;min-height:44px;white-space:nowrap}#turnMsg{font-size:12.5px;white-space:nowrap}}
 #handZone{display:flex;flex-direction:column;justify-content:flex-end;padding:0 6px calc(8px + env(safe-area-inset-bottom))}
 #meBar{display:flex;justify-content:center;gap:8px;font-size:13px;color:#EBDCBB;padding:2px 0 5px;text-shadow:0 1px 4px #000}
 #meBar b{color:var(--gold)}
@@ -110,7 +111,7 @@ input[type=text],input[type=number]{width:100%;min-height:46px;border-radius:12p
 #result h2{margin:0 0 8px;font-size:26px;color:var(--gold)}
 #result p{margin:6px 0;font-size:16px;line-height:1.6}
 #result .scores{font-size:15px;color:#EBDCBB}
-@media (max-height:700px){#info{gap:2px;padding:3px 8px}.iconbtn{width:32px;height:32px;font-size:15px}#info .sess{font-size:13px}#info .stat{font-size:10.5px;padding:2px 5px}#scoreStrip{font-size:11px;gap:4px}#scoreStrip .pl{padding:1px 6px}#turnLbl{font-size:11.5px}}@media (max-width:380px){#setup h1{font-size:44px}.htile{flex-basis:43px;width:43px;height:88px}#hand{min-height:96px}#scoreStrip{font-size:11.5px;gap:4px}#scoreStrip .pl{padding:2px 6px}#turnLbl{font-size:12px}#info .sess{font-size:13px}#info .stat{font-size:11px;padding:3px 5px}}
+@media (max-height:700px){#info{gap:2px;padding:3px 8px}.iconbtn{width:32px;height:32px;font-size:15px}#info .sess{font-size:13px}#info .stat{font-size:10.5px;padding:2px 5px}#scoreStrip{font-size:11px;gap:4px}#scoreStrip .pl{padding:1px 6px}#turnLbl{font-size:11.5px}}@media (max-width:380px){#actions{gap:4px;padding:4px 4px}.act{font-size:11px;padding:4px 5px}#turnMsg{font-size:11.5px}#setup h1{font-size:44px}.htile{flex-basis:43px;width:43px;height:88px}#hand{min-height:96px}#scoreStrip{font-size:11.5px;gap:4px}#scoreStrip .pl{padding:2px 6px}#turnLbl{font-size:12px}#info .sess{font-size:13px}#info .stat{font-size:11px;padding:3px 5px}}
 @media (prefers-reduced-motion:reduce){#smoke,.endmark{animation:none}}
 </style>
 </head>
@@ -138,7 +139,7 @@ input[type=text],input[type=number]{width:100%;min-height:46px;border-radius:12p
   <input type="number" id="customTarget" placeholder="اكتب التارجت" min="10" max="999" style="display:none;margin-top:8px">
   <button class="big" id="startBtn">يلا نفتح الترابيزة</button>
   <button class="ghost" id="continueBtn" style="display:none">كمّل آخر قعدة</button>
-  <div class="ver">الضومنة — قهوة المنيا • نسخة ٧ • من قلب المنيا... يا تكسب يا تدفع الحساب!</div>
+  <div class="ver">الضومنة — قهوة المنيا • نسخة ٨ • من قلب المنيا... يا تكسب يا تدفع الحساب!</div>
  </div></section>
 
  <section id="game">
@@ -547,9 +548,21 @@ async function flyTile(tile,fromRect,side){
  window.__flyDebug={side:side,rot:rotDeg,w:fromRect.width,h:fromRect.height,tw:tw,th:th,a:a,b:b,dbl:target.dbl};
  friction();
  const hand=document.createElement("div");hand.className="flyHand";
- hand.style.left=(fromRect.left+fromRect.width/2-37)+"px";
- hand.style.top=(fromRect.top-34)+"px";
- document.body.appendChild(hand);
+ // يد الخصم محصورة جوه منطقة الطوب: قصّ بصري على حدود الترابيزة عشان ما تعديش فوق كارت الخصم أو الهيدر
+ const wrapR=$("boardWrap").getBoundingClientRect();
+ let handClip=null;
+ if(fromRect.top<wrapR.top){
+  handClip=document.createElement("div");handClip.id="flyHandClip";
+  handClip.style.cssText="position:fixed;z-index:61;pointer-events:none;overflow:hidden;contain:paint;left:"+wrapR.left+"px;top:"+wrapR.top+"px;width:"+wrapR.width+"px;height:"+wrapR.height+"px";
+  hand.style.position="absolute";
+  hand.style.left=(fromRect.left+fromRect.width/2-37-wrapR.left)+"px";
+  hand.style.top=(fromRect.top-34-wrapR.top)+"px";
+  handClip.appendChild(hand);document.body.appendChild(handClip);
+ }else{
+  hand.style.left=(fromRect.left+fromRect.width/2-37)+"px";
+  hand.style.top=(fromRect.top-34)+"px";
+  document.body.appendChild(hand);
+ }
  const t0=performance.now();
  const R=rotDeg;
  const anim=fly.animate([
@@ -578,7 +591,7 @@ async function flyTile(tile,fromRect,side){
  },820);
  await anim.finished.catch(()=>{});
  window.__lastFlyMs=Math.round(performance.now()-t0);
- fly.remove();hand.remove();
+ fly.remove();hand.remove();if(handClip)handClip.remove();
 }
 function rectOfHandTile(tile){
  const btns=$("hand").children;
