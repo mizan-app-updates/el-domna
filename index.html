@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>الضومنة — قهوة المنيا</title>
-<!-- domino-minya v9 preview11-online: PeerJS online rooms + WebRTC voice, same design/rules -->
+<!-- domino-minya v9 preview12-online-fix: PeerJS online rooms + WebRTC voice, same design/rules -->
 <meta name="description" content="قعدة ضومنة بلدي من قلب المنيا — العب على ترابيزة القهوة، والقهوجي حاضر بالطلبات والتعليقات.">
 <meta property="og:title" content="الضومنة — قهوة المنيا">
 <meta property="og:description" content="قعدة رجالة... واللعب للجدعان. ضومنة مصرية على ترابيزة قهوة بلدي.">
@@ -534,7 +534,7 @@ function render(){
  const myTurn=st.turn===0&&!st.over&&!busy;
  const legal=myTurn?Engine.legalMoves(st,0):[];
  const legalSet=new Set(legal.map(m=>m.tile.join("-")));
- $("meBar").innerHTML="<span>"+st.names[0]+"</span><span>•</span><span>"+ar(st.hands[0].length)+" طوبات</span><span>•</span><b>"+ar(st.scores[0])+" نقطة</b>"+(st.n===4?"<span>• فريقك "+ar(Engine.teamScore(st,0))+"</span>":"")+(voiceTag(0)?"<span>"+voiceTag(0).replace(" • ","")+"</span>":"");
+ $("meBar").innerHTML="";{const _nm=document.createElement("span");_nm.textContent=st.names[0];$("meBar").appendChild(_nm);}$("meBar").insertAdjacentHTML("beforeend","<span>•</span><span>"+ar(st.hands[0].length)+" طوبات</span><span>•</span><b>"+ar(st.scores[0])+" نقطة</b>"+(st.n===4?"<span>• فريقك "+ar(Engine.teamScore(st,0))+"</span>":"")+(voiceTag(0)?"<span>"+voiceTag(0).replace(" • ","")+"</span>":""));
  const hand=$("hand");hand.innerHTML="";
  st.hands[0].forEach(t=>{
   const btn=document.createElement("button");
@@ -864,7 +864,11 @@ let onlineCount=2,onlineTarget=151;
 let peerObj=null,hostConn=null,clientConns={},mySeat=0,roster=[],roomChosen=2,roomCode="",isHost=false,gameStarted=false,resultRes=null,seqNo=0;
 let snapQueue=Promise.resolve();
 let localStream=null,micMuted=false,voiceCalls={},voiceConnected={},silentStreamObj=null;
-const ICE={config:{iceServers:[{urls:"stun:stun.l.google.com:19302"}]}};
+const ICE={config:{iceServers:[{urls:"stun:stun.l.google.com:19302"},
+ {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",credential:"openrelayproject"},
+ {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",credential:"openrelayproject"}]}};
+function webRtcAvailable(){return typeof RTCPeerConnection!=="undefined"&&typeof RTCDataChannel!=="undefined";}
+const WEBRTC_OFF_MSG="الاتصال المباشر WebRTC مقفول في المتصفح أو الشبكة دي، فالأونلاين مش هيشتغل هنا يا معلم — جرّب متصفح أو شبكة تانية";
 function onlineStatus(t){$("onlineStatus").textContent=t;}
 function renderLobby(){
  const box=$("lobbyList");
@@ -886,17 +890,17 @@ function voiceTag(displaySeat){
  return "";
 }
 function rotSeat(seat,me,n){return (seat-me+n)%n;}
-function snapshotFor(seat,event){
+function snapshotFor(seat,event,authoritative){
  const n=st.n,order=[];for(let i=0;i<n;i++)order.push((seat+i)%n);
  const lastIdx=st.lastMove?st.chain.indexOf(st.lastMove.placed):-1;
  const snapSt={
   names:order.map(i=>st.names[i]),n:n,target:st.target,
   scores:order.map(i=>st.scores[i]),round:st.round,
-  hands:order.map(i=>i===seat?st.hands[i].map(t=>t.slice()):st.hands[i].map(()=>[0,0])),
-  stock:st.stock.map(()=>[0,0]),
+  hands:order.map(i=>(authoritative||i===seat)?st.hands[i].map(t=>t.slice()):st.hands[i].map(()=>[0,0])),
+  stock:authoritative?st.stock.map(t=>t.slice()):st.stock.map(()=>[0,0]),
   chain:st.chain.map(c=>({l:c.l,r:c.r})),ends:st.ends?st.ends.slice():null,
   turn:rotSeat(st.turn,seat,n),passes:st.passes,
-  opening:st.opening?{player:rotSeat(st.opening.player,seat,n),tile:st.opening.player===seat?st.opening.tile.slice():[0,0]}:null,
+  opening:st.opening?{player:rotSeat(st.opening.player,seat,n),tile:(authoritative||st.opening.player===seat)?st.opening.tile.slice():[0,0]}:null,
   over:st.over,matchOver:st.matchOver,
   lastMove:st.lastMove?{player:rotSeat(st.lastMove.player,seat,n),tile:st.lastMove.tile.slice(),side:st.lastMove.side,placed:null}:null};
  let res=null;
@@ -911,7 +915,7 @@ function snapshotFor(seat,event){
   roster:roster.map(r=>({seat:r.seat,name:r.name,peerId:r.peerId,micOn:!!r.micOn}))};
 }
 function broadcast(event){
- const hostSnap=snapshotFor(0,event);
+ const hostSnap=snapshotFor(0,event,true); // الهوست يحتفظ بالحالة الكاملة الحقيقية، والعملاء بس إيديهم الحقيقية والباقي مقنّع
  Object.keys(clientConns).forEach(seat=>{
   try{clientConns[seat].send({type:"snapshot",snap:snapshotFor(+seat,event)});}catch(e){}
  });
@@ -1028,12 +1032,13 @@ function peerErrorText(err,creating){
  if(t==="peer-unavailable")return "مفيش غرفة بالكود ده، اتأكد من الرقم يا معلم";
  if(t==="network"||t==="server-error"||t==="socket-error"||t==="socket-closed")
   return "النت أو سيرفر التوصيل مش رادد، جرّب تاني كمان شوية يا معلم";
- if(t==="browser-incompatible")return "المتصفح ده مش داعم اللعب الأونلاين يا معلم";
+ if(t==="browser-incompatible"||t==="webrtc")return WEBRTC_OFF_MSG;
  return creating?"ما عرفناش نعمل الغرفة، جرّب تاني يا معلم":"ما عرفناش ندخل الغرفة، جرّب تاني يا معلم";
 }
 function setupPeerCommon(){
  peerObj.on("call",call=>{
   try{
+   if(!roster.some(r=>r.peerId===call.peer)){try{call.close();}catch(e){}return;}
    call.answer(localStream||silentStream());
    attachVoiceCall(call);
   }catch(e){}
@@ -1044,8 +1049,9 @@ function createRoom(){
  const name=($("onlineName").value||"").trim(),code=($("roomCode").value||"").trim();
  if(!name){onlineStatus("اكتب اسمك الأول يا معلم");return;}
  if(!/^\d{4}$/.test(code)){onlineStatus("الكود لازم يكون ٤ أرقام بالظبط يا معلم");return;}
+ if(!webRtcAvailable()){onlineStatus(WEBRTC_OFF_MSG);return;}
  if(typeof Peer==="undefined"){onlineStatus("مكتبة التوصيل ما حمّلتش، اتأكد من النت وجرّب تاني");return;}
- leaveOnline();online={};isHost=true;mySeat=0;roomCode=code;roomChosen=onlineCount;gameStarted=false;
+ leaveOnline();online={};st=null;isHost=true;mySeat=0;roomCode=code;roomChosen=onlineCount;gameStarted=false;
  onlineStatus("بنعمل الغرفة...");
  peerObj=new Peer("domna-"+code,ICE);
  setupPeerCommon();
@@ -1102,8 +1108,9 @@ function joinRoom(){
  const name=($("onlineName").value||"").trim(),code=($("roomCode").value||"").trim();
  if(!name){onlineStatus("اكتب اسمك الأول يا معلم");return;}
  if(!/^\d{4}$/.test(code)){onlineStatus("الكود لازم يكون ٤ أرقام بالظبط يا معلم");return;}
+ if(!webRtcAvailable()){onlineStatus(WEBRTC_OFF_MSG);return;}
  if(typeof Peer==="undefined"){onlineStatus("مكتبة التوصيل ما حمّلتش، اتأكد من النت وجرّب تاني");return;}
- leaveOnline();online={};isHost=false;roomCode=code;gameStarted=false;
+ leaveOnline();online={};st=null;mySeat=-1;isHost=false;roomCode=code;gameStarted=false;
  onlineStatus("بندخل الغرفة...");
  peerObj=new Peer(undefined,ICE);
  setupPeerCommon();
@@ -1116,7 +1123,7 @@ function joinRoom(){
    if(!data)return;
    if(data.type==="welcome"){
     settled=true;clearTimeout(timer);mySeat=data.seat;roomChosen=data.chosen;roster=data.roster||[];
-    onlineStatus("دخلت الغرفة، مستنيين باقي اللاعبين والهوست يبدأ");
+    onlineStatus("دخلت الغرفة، مستنيين الهوست يوزّع الطوب ويبدأ — إيدك هتظهر من عنده على طول");
     renderLobby();
    }else if(data.type==="lobby"){
     roster=data.roster||roster;roomChosen=data.chosen||roomChosen;renderLobby();
@@ -1236,7 +1243,7 @@ $("joinRoomBtn").onclick=joinRoom;
 $("startOnlineBtn").onclick=startOnlineGame;
 window.__domnaOnline={get online(){return online;},get isHost(){return isHost;},
  get mySeat(){return mySeat;},get roster(){return roster;},get started(){return gameStarted;},
- get voiceConnected(){return voiceConnected;},get hasMic(){return !!localStream;},
+ get voiceConnected(){return voiceConnected;},get hasMic(){return !!localStream;},get state(){return st;},get legal(){return st?Engine.legalMoves(st,0):[];},legalFor:function(seat){return st?Engine.legalMoves(st,seat):[];},
  sendAction:sendAction,processAction:processAction,
  sendRaw:function(act){if(hostConn)hostConn.send({type:"action",act:act});}};
 function fitViewport(e){var vv=window.visualViewport;var h=vv?vv.height:window.innerHeight;var t=vv?vv.offsetTop:0;document.documentElement.style.setProperty("--app-h",h+"px");document.documentElement.style.setProperty("--app-top",t+"px");if(e&&e.type!=="scroll")resetAppScroll();}
