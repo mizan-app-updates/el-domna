@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>الضومنة — قهوة المنيا</title>
-<!-- domino-minya v9 preview12-online-fix: PeerJS online rooms + WebRTC voice, same design/rules -->
+<!-- domino-minya v9 preview13-sidefix: PeerJS online rooms + WebRTC voice, same design/rules -->
 <meta name="description" content="قعدة ضومنة بلدي من قلب المنيا — العب على ترابيزة القهوة، والقهوجي حاضر بالطلبات والتعليقات.">
 <meta property="og:title" content="الضومنة — قهوة المنيا">
 <meta property="og:description" content="قعدة رجالة... واللعب للجدعان. ضومنة مصرية على ترابيزة قهوة بلدي.">
@@ -494,7 +494,9 @@ function scoreText(){
  if(st.n===4)return "فريقك: "+ar(Engine.teamScore(st,0));
  return "إنت: "+ar(st.scores[0]);
 }
+function closeEndChoice(){document.querySelectorAll(".endChoice").forEach(e=>e.remove());}
 function render(){
+ if(!st||st.over||busy||st.turn!==0)closeEndChoice();
  $("sessLbl").textContent=sessName;
  $("scoreLbl").textContent=scoreText();$("scoreLbl").style.display=(st.n===4||online)?"none":"";
  $("targetLbl").textContent="التارجت: "+ar(st.target);
@@ -654,6 +656,7 @@ function rectOfOpp(p){
 }
 /* ===== سير اللعب ===== */
 async function playMove(p,tile,side){
+ closeEndChoice();
  const from=p===0?rectOfHandTile(tile):rectOfOpp(p);
  const res=Engine.applyMove(st,p,tile,side);
  busy=true;selected=null;render();
@@ -663,23 +666,25 @@ async function playMove(p,tile,side){
  nextTurn();
 }
 function onHandTap(tile,legal){
+ closeEndChoice();
  if(busy||st.turn!==0||st.over)return;
  const mine=legal.filter(m=>m.tile[0]===tile[0]&&m.tile[1]===tile[1]);
- if(!mine.length){toast("الطوبة دي مش راكبة يا معلم");return;}
+ if(!mine.length){selected=null;render();toast("الطوبة دي مش راكبة يا معلم");return;}
  selected=tile;render();
  const sides=[...new Set(mine.map(m=>m.side))];
  if(sides.length===1){if(online)sendAction({kind:"move",tile:tile,side:sides[0]});else playMove(0,tile,sides[0]);return;}
  // اختيار الطرف
- document.querySelectorAll(".endChoice").forEach(e=>e.remove());
+ closeEndChoice();
  const lay=layoutChain(),board=$("board");
  [["L",lay.pos[0],"هنا ←"],["R",lay.pos[lay.pos.length-1],"→ هنا"]].forEach(cfg=>{
   const btn=document.createElement("button");btn.className="endChoice";btn.textContent="هنا";
   btn.style.left=(cfg[0]==="L"?cfg[1].x-26:cfg[1].x+cfg[1].w+26)+"px";btn.style.top=(cfg[1].y+cfg[1].h/2)+"px";
-  btn.onclick=()=>{document.querySelectorAll(".endChoice").forEach(e=>e.remove());if(online)sendAction({kind:"move",tile:tile,side:cfg[0]});else playMove(0,tile,cfg[0]);};
+  btn.onclick=()=>{closeEndChoice();if(busy||st.turn!==0||st.over||!selected||selected[0]!==tile[0]||selected[1]!==tile[1])return;if(online)sendAction({kind:"move",tile:tile,side:cfg[0]});else playMove(0,tile,cfg[0]);};
   board.appendChild(btn);
  });
 }
 async function aiTurn(){
+ closeEndChoice();
  if(st.over||st.turn===0)return;
  busy=true;render();
  await sleep(650+Math.random()*500);
@@ -701,12 +706,14 @@ async function aiTurn(){
 }
 function nextTurn(){render();if(online)return;if(!st.over&&st.turn!==0)setTimeout(aiTurn,350);}
 $("drawBtn").onclick=async()=>{
+ closeEndChoice();
  if(busy||st.turn!==0)return;
  if(online){sendAction({kind:"draw"});return;}
  const t=Engine.drawTile(st,0);
  if(t){knock(.2);bubble(QAH.play[2],1500);render();}
 };
 $("passBtn").onclick=()=>{
+ closeEndChoice();
  if(busy||st.turn!==0)return;
  if(online){sendAction({kind:"pass"});return;}
  const res=Engine.passTurn(st,0);render();
@@ -714,6 +721,7 @@ $("passBtn").onclick=()=>{
  nextTurn();
 };
 function showResult(res){
+ closeEndChoice();
  render();
  const title=$("resTitle"),body=$("resBody");
  let qline;
@@ -785,7 +793,7 @@ $("talkBtn").onclick=()=>toggleSheet("talkSheet");
 $("orderBtn").onclick=()=>toggleSheet("orderSheet");
 $("settingsBtn").onclick=()=>toggleSheet("settingsSheet");
 $("exitBtn").onclick=()=>{if(online)leaveOnline("خرجت من الغرفة يا معلم");toSetup();};
-function toSetup(){closeSheets();$("game").classList.remove("on");$("setup").style.display="";
+function toSetup(){closeEndChoice();closeSheets();$("game").classList.remove("on");$("setup").style.display="";
  refreshContinue();}
 $("soundToggle").onclick=e=>{soundOn=!soundOn;e.target.textContent="صوت اللعب: "+(soundOn?"شغال":"مقفول");
  if(!soundOn){try{speechSynthesis.cancel();}catch(err){}ambience(false);ambOn=false;$("ambToggle").textContent="همهمة القهوة: مقفولة";}};
@@ -841,7 +849,7 @@ $("continueBtn").onclick=()=>{
 };
 function resetAppScroll(){var app=document.getElementById("app");app.scrollTop=0;app.scrollLeft=0;if(document.activeElement)document.activeElement.blur();}
 function enterGame(){
- closeSheets();resetAppScroll();
+ closeEndChoice();closeSheets();resetAppScroll();
  $("setup").style.display="none";
  $("game").classList.add("on");
  if(!online){servedItems=[];servedSig="";}$("served").innerHTML="";selected=null;busy=false;
@@ -927,6 +935,8 @@ function applySnapshot(snap){
 }
 async function applySnapshotNow(snap){
  const ev=snap.event||{};
+ // أي snapshot يغيّر الدور أو السلسلة (أو بداية/جولة جديدة) يقفل اختيار الناحية فورًا
+ if(!st||!snap.st||st.turn!==snap.st.turn||st.chain.length!==snap.st.chain.length||ev.kind==="move"||ev.kind==="draw"||ev.kind==="pass"||ev.kind==="start"||ev.kind==="nextRound")closeEndChoice();
  let from=null;
  if(ev.kind==="move"&&st&&$("game").classList.contains("on"))
   from=ev.player===0?rectOfHandTile(ev.tile):rectOfOpp(ev.player);
@@ -961,6 +971,7 @@ async function applySnapshotNow(snap){
  if(localStream)callVoicePeers(false);
 }
 function sendAction(act){
+ if(act&&(act.kind==="move"||act.kind==="draw"||act.kind==="pass"))closeEndChoice();
  if(!online)return;
  if(isHost){const r=processAction(0,act);if(!r.ok)toast(r.error);return;}
  if(!hostConn||!hostConn.open){toast("الاتصال بالهوست وقع يا معلم، جرّب تدخل تاني");return;}
