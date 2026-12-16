@@ -496,7 +496,7 @@ function scoreText(){
 }
 function render(){
  $("sessLbl").textContent=sessName;
- $("scoreLbl").textContent=scoreText();$("scoreLbl").style.display=st.n===4?"none":"";
+ $("scoreLbl").textContent=scoreText();$("scoreLbl").style.display=(st.n===4||online)?"none":"";
  $("targetLbl").textContent="التارجت: "+ar(st.target);
  $("roundLbl").textContent="جولة "+ar(st.round);
  const strip=$("scoreStrip");strip.innerHTML="";
