@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>الضومنة — قهوة المنيا</title>
-<!-- domino-minya v9 preview13-sidefix: PeerJS online rooms + WebRTC voice, same design/rules -->
+<!-- domino-minya v10 preview14-v10: PeerJS online rooms + WebRTC voice, same design/rules -->
 <meta name="description" content="قعدة ضومنة بلدي من قلب المنيا — العب على ترابيزة القهوة، والقهوجي حاضر بالطلبات والتعليقات.">
 <meta property="og:title" content="الضومنة — قهوة المنيا">
 <meta property="og:description" content="قعدة رجالة... واللعب للجدعان. ضومنة مصرية على ترابيزة قهوة بلدي.">
@@ -175,7 +175,7 @@ input[type=text],input[type=number]{width:100%;min-height:46px;border-radius:12p
   <button class="big" id="startBtn">يلا نفتح الترابيزة</button>
   <button class="ghost" id="continueBtn" style="display:none">كمّل آخر قعدة</button>
    </div>
-  <div class="ver">الضومنة — قهوة المنيا • نسخة ٩ • من قلب المنيا... يا تكسب يا تدفع الحساب!</div>
+  <div class="ver">الضومنة — قهوة المنيا • نسخة ١٠ • من قلب المنيا... يا تكسب يا تدفع الحساب!</div>
  </div></section>
 
  <section id="game">
@@ -203,7 +203,7 @@ input[type=text],input[type=number]{width:100%;min-height:46px;border-radius:12p
    <button class="act" id="orderBtn">اطلب من القهوجي</button>
    <div id="turnMsg">دورك يا معلم</div>
    <button class="act" id="talkBtn">كلمهم</button>
-   <button class="act main" id="drawBtn" style="display:none">اسحب طوبة</button>
+   <button class="act main" id="drawBtn" style="display:none">اسحب ورقة</button>
    <button class="act main" id="passBtn" style="display:none">عدّي الدور</button>
   </div>
   <div class="zone" id="handZone"><div id="meBar"></div><div id="hand"></div></div>
@@ -252,8 +252,9 @@ const Engine=(()=>{
  function startRound(st,rng){
   rng=rng||Math.random;
   const deck=shuffle(ALL,rng);
-  st.hands=st.names.map((_,i)=>deck.slice(i*7,i*7+7));
-  st.stock=deck.slice(st.n*7);
+  const per=st.n===3?9:7; // التلاتة: ٩ ورقات لكل لاعب والورقة الفاضية هي البلاطة
+  st.hands=st.names.map((_,i)=>deck.slice(i*per,i*per+per));
+  st.stock=deck.slice(st.n*per); // في التلاتة دي البلاطة (ورقة واحدة، لا تُسحب ولا تُحسب)
   st.chain=[];st.ends=null;st.passes=0;st.over=false;st.lastMove=null;st.round++;
   let best=null;
   for(let d=6;d>=0&&!best;d--)for(let i=0;i<st.n;i++)
@@ -276,7 +277,7 @@ const Engine=(()=>{
   }
   return moves;
  }
- const canDraw=st=>st.n<4&&st.stock.length>0;
+ const canDraw=st=>st.n===2&&st.stock.length>0; // السحب في الاتنين بس؛ التلاتة بلاطة والأربعة مفيش حجر
  function applyMove(st,p,tile,side){
   const i=st.hands[p].findIndex(t=>t[0]===tile[0]&&t[1]===tile[1]);
   if(i<0)throw new Error("tile not in hand");
@@ -345,7 +346,7 @@ if(typeof module!=="undefined"&&module.exports)module.exports=Engine;
 "use strict";
 /* ===== التعليقات والحوار — حرفيًا كما اعتمدها هيما ===== */
 const COMMENTS=[
-"يا عم العب، إنت هتكتب وصيتك؟","دي ضومنة ولا امتحان رياضة؟","إنت شايل الطوب ده من المحجر؟",
+"يا عم العب، إنت هتكتب وصيتك؟","دي ضومنة ولا امتحان رياضة؟","إنت شايل الورق ده من المطبعة؟",
 "يا ساتر يا رب، دي نقلة ولا مصيبة؟","إحنا جايين نلعب ولا نفتح تحقيق؟","الله! إنت بتلعب من غير ما تبص؟",
 "خلي بالك، الترابيزة مش ناقصاها مصايب.","يا عم دي كانت باينة من أولها!","إنت حظك ماشي معاك بعقد؟",
 "طب صلّي على النبي وركّز.","أنا حاسس إنك مخبي مصيبة.","يا خبر! دي كانت آخر واحدة؟",
@@ -364,7 +365,7 @@ const QAH={
   "شاي بالنعناع":{icon:"🍵",ask:"شاي تقيل ولا خفيف؟",done:"اتفضل يا باشا، سخن."},
   "شيشة":{icon:"💨",ask:"شيشة يا معلم؟",done:"اتفضل، اهو الطلب وصل."},
   "سجاير":{icon:"🚬",ask:"سجاير يا باشا؟",done:"اتفضل يا معلم."}},
- play:["يلا يا معلم، دورك.","مفيش طوبة راكبة، شوف هتعمل إيه.","اتفضل، طوبة من الحجر.",
+ play:["يلا يا معلم، دورك.","مفيش ورقة راكبة، شوف هتعمل إيه.","اتفضل، ورقة من الحجر.",
   "خلي بالك، القعدة قربت تخلص.","هتقفل يا معلم؟ طب استنى علينا."],
  win:["عاش يا معلم! لعبك النهارده عالي.","ألف مبروك يا معلم، كسبت القعدة!"],
  lose:["ولا يهمك يا باشا، الجاية ليك.","الماتش راح منهم، شد حيلك في اللي جاي."],
@@ -378,6 +379,7 @@ const MP3_FILES={}; // مثال: {"يا عم العب، إنت هتكتب وصي
 const $=id=>document.getElementById(id);
 const ar=n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let flying=false;
 let st=null,sessName="قعدة العصر",busy=false,selected=null,soundOn=true,ambOn=false;
 let setupCount=2,setupTarget=151;
 let online=null,servedItems=[],servedSig="";
@@ -427,7 +429,7 @@ let toastTimer=null;
 function toast(text){const t=$("toast");t.textContent=text;t.classList.add("show");
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2200);}
 
-/* ===== رسم الطوبة ===== */
+/* ===== رسم الورقة ===== */
 const PIP_POS={0:[],1:[[.5,.5]],2:[[.28,.28],[.72,.72]],3:[[.25,.25],[.5,.5],[.75,.75]],
  4:[[.28,.28],[.72,.28],[.28,.72],[.72,.72]],
  5:[[.25,.25],[.75,.25],[.5,.5],[.25,.75],[.75,.75]],
@@ -440,7 +442,7 @@ function tileEl(a,b,vert){
  t.appendChild(halfEl(a));const d=document.createElement("div");d.className="div";t.appendChild(d);
  t.appendChild(halfEl(b));return t;
 }
-/* تخطيط السلسلة: صفوف ملتفة منظمة، مفيش طوبة تغطي طوبة */
+/* تخطيط السلسلة: صفوف ملتفة منظمة، مفيش ورقة تغطي ورقة */
 function layoutChain(){
  const board=$("board"),W=board.clientWidth,H=board.clientHeight;
  const items=st.chain.map(c=>({c:c,dbl:c.l===c.r,w:c.l===c.r?1:2}));
@@ -477,7 +479,7 @@ function renderChain(){
   const a=p.rev?p.c.r:p.c.l,b=p.rev?p.c.l:p.c.r;
   const t=tileEl(a,b,p.dbl);
   t.style.left=p.x+"px";t.style.top=p.y+"px";t.style.width=p.w+"px";t.style.height=p.h+"px";
-  if(st.lastMove&&p.c===st.lastMove.placed)t.classList.add(busy?"pending":"last");
+  if(st.lastMove&&p.c===st.lastMove.placed)t.classList.add(flying?"pending":"last"); // pending للورقة الطائرة بس، والنازلة ظاهرة دايمًا
   chain.appendChild(t);
  });
  // علامة على الطرفين المفتوحين
@@ -487,7 +489,6 @@ function renderChain(){
   m.style.left=(pair[1]==="l"?p.x-4:p.x+p.w+4)+"px";
   m.style.top=(p.y+p.h/2)+"px";chain.appendChild(m);
  });
- setTimeout(()=>{const l=chain.querySelector(".tile.last");if(l)l.classList.remove("last");},500);
 }
 /* ===== العرض العام ===== */
 function scoreText(){
@@ -524,19 +525,19 @@ function render(){
   const team=st.n===4?(i===2?" • شريكك":" • خصم"):"";
   d.innerHTML='<div class="nm"></div><div class="mt"></div><div class="backs"></div>';
   d.querySelector(".nm").textContent=st.names[i]+team;
-  d.querySelector(".mt").textContent=ar(st.hands[i].length)+" طوبات • "+ar(st.scores[i])+" نقطة"+voiceTag(i);
+  d.querySelector(".mt").textContent=ar(st.hands[i].length)+" ورقات • "+ar(st.scores[i])+" نقطة"+voiceTag(i);
   const backs=d.querySelector(".backs");
   for(let k=0;k<Math.min(st.hands[i].length,14);k++){const b=document.createElement("i");b.className="back";backs.appendChild(b);}
   opps.appendChild(d);
  }
  renderChain();
- $("stockCnt").textContent=st.n===4?"مفيش حجر":"الحجر: "+ar(st.stock.length);
+ $("stockCnt").textContent=st.n===4?"مفيش حجر":st.n===3?"البلاطة: ١":"الحجر: "+ar(st.stock.length);
  $("stock").style.opacity=st.n===4?.35:1;
  // إيدي
  const myTurn=st.turn===0&&!st.over&&!busy;
  const legal=myTurn?Engine.legalMoves(st,0):[];
  const legalSet=new Set(legal.map(m=>m.tile.join("-")));
- $("meBar").innerHTML="";{const _nm=document.createElement("span");_nm.textContent=st.names[0];$("meBar").appendChild(_nm);}$("meBar").insertAdjacentHTML("beforeend","<span>•</span><span>"+ar(st.hands[0].length)+" طوبات</span><span>•</span><b>"+ar(st.scores[0])+" نقطة</b>"+(st.n===4?"<span>• فريقك "+ar(Engine.teamScore(st,0))+"</span>":"")+(voiceTag(0)?"<span>"+voiceTag(0).replace(" • ","")+"</span>":""));
+ $("meBar").innerHTML="";{const _nm=document.createElement("span");_nm.textContent=st.names[0];$("meBar").appendChild(_nm);}$("meBar").insertAdjacentHTML("beforeend","<span>•</span><span>"+ar(st.hands[0].length)+" ورقات</span><span>•</span><b>"+ar(st.scores[0])+" نقطة</b>"+(st.n===4?"<span>• فريقك "+ar(Engine.teamScore(st,0))+"</span>":"")+(voiceTag(0)?"<span>"+voiceTag(0).replace(" • ","")+"</span>":""));
  const hand=$("hand");hand.innerHTML="";
  st.hands[0].forEach(t=>{
   const btn=document.createElement("button");
@@ -552,7 +553,7 @@ function render(){
  $("passBtn").style.display=noMove&&!Engine.canDraw(st)?"":"none";
  if(st.over)$("turnMsg").textContent="خلصت الجولة يا معلم";
  else if(busy)$("turnMsg").textContent="استنى لحظة...";
- else if(st.turn===0)$("turnMsg").textContent=noMove?(Engine.canDraw(st)?"مفيش طوبة راكبة، اسحب":"مفيش سحب في القعدة دي"):"دورك يا معلم";
+ else if(st.turn===0)$("turnMsg").textContent=noMove?(Engine.canDraw(st)?"مفيش ورقة راكبة، اسحب":"مفيش سحب في القعدة دي"):"دورك يا معلم";
  else $("turnMsg").textContent="دور "+st.names[st.turn];
  renderServed();
  save();
@@ -565,19 +566,19 @@ function renderServed(){
  }
 function save(){if(online)return;try{localStorage.setItem("domino-minya-v5",JSON.stringify({st:st,sessName:sessName}));}catch(e){}}
 function loadSaved(){try{const s=localStorage.getItem("domino-minya-v5");return s?JSON.parse(s):null;}catch(e){return null;}}
-/* ===== حركة الطوبة ~١٠٥٠ms ===== */
+/* ===== حركة الورقة ~١٠٥٠ms ===== */
 async function flyTile(tile,fromRect,side){
  const lay=layoutChain();
  const target=st.lastMove?lay.pos.find(p=>p.c===st.lastMove.placed):null;
  if(!target)return;
- // الهدف من مستطيل الطوبة المستقرة الفعلي (بعد إسقاط rotateX) عشان النزول ينطبق عليها بالظبط
+ // الهدف من مستطيل الورقة المستقرة الفعلي (بعد إسقاط rotateX) عشان النزول ينطبق عليها بالظبط
  const settledEl=$("chain").children[target.idx];
  const sr=settledEl?settledEl.getBoundingClientRect():null;
  const board=$("board").getBoundingClientRect();
  const tx=sr?sr.left:board.left+target.x,ty=sr?sr.top:board.top+target.y;
  const tw=sr?sr.width:target.w,th=sr?sr.height:target.h;
  const a=target.rev?target.c.r:target.c.l,b=target.rev?target.c.l:target.c.r;
- // الطوبة في الإيد طولية والنصفان فوق بعض؛ النزول دوران حقيقي ٩٠° حول Z
+ // الورقة في الإيد طولية والنصفان فوق بعض؛ النزول دوران حقيقي ٩٠° حول Z
  // اليمين يلف مع عقارب الساعة والشمال عكسه، والدوبل بالعرض من غير لفة.
  // ترتيب النصفين محسوب عشان النصف المطابق يلاصق الطرف المفتوح دايمًا.
  const rotDeg=target.dbl?0:(side==="R"?90:-90);
@@ -588,15 +589,16 @@ async function flyTile(tile,fromRect,side){
  fly.style.width=fromRect.width+"px";fly.style.height=fromRect.height+"px";
  fly.style.transformOrigin="50% 50%";
  document.body.appendChild(fly);
- // الحركة بمركز الطوبة عشان بعد اللفة ٩٠° مركزها يقع على مركز مكانها في السلسلة
+ // الحركة بمركز الورقة عشان بعد اللفة ٩٠° مركزها يقع على مركز مكانها في السلسلة
  const dx=(tx+tw/2)-(fromRect.left+fromRect.width/2);
  const dy=(ty+th/2)-(fromRect.top+fromRect.height/2);
  // الحجم النهائي بمقياس موحّد في آخر مرحلة بس
  const finalScale=target.dbl?(th/fromRect.height):(tw/fromRect.height);
  window.__flyDebug={side:side,rot:rotDeg,w:fromRect.width,h:fromRect.height,tw:tw,th:th,a:a,b:b,dbl:target.dbl};
+ flying=true;renderChain(); // إخفاء المستقرة طول الطيران بس
  friction();
  const hand=document.createElement("div");hand.className="flyHand";
- // يد الخصم محصورة جوه منطقة الطوب: قصّ بصري على حدود الترابيزة عشان ما تعديش فوق كارت الخصم أو الهيدر
+ // يد الخصم محصورة جوه منطقة الورق: قصّ بصري على حدود الترابيزة عشان ما تعديش فوق كارت الخصم أو الهيدر
  const wrapR=$("boardWrap").getBoundingClientRect();
  let handClip=null;
  if(fromRect.top<wrapR.top){
@@ -640,6 +642,7 @@ async function flyTile(tile,fromRect,side){
  await Promise.race([anim.finished.catch(()=>{}),sleep(1400)]);
  window.__lastFlyMs=Math.round(performance.now()-t0);
  fly.remove();hand.remove();if(handClip)handClip.remove();
+ flying=false;renderChain(); // النازلة ترجع ظاهرة بـ last فورًا
 }
 function rectOfHandTile(tile){
  const btns=$("hand").children;
@@ -669,7 +672,7 @@ function onHandTap(tile,legal){
  closeEndChoice();
  if(busy||st.turn!==0||st.over)return;
  const mine=legal.filter(m=>m.tile[0]===tile[0]&&m.tile[1]===tile[1]);
- if(!mine.length){selected=null;render();toast("الطوبة دي مش راكبة يا معلم");return;}
+ if(!mine.length){selected=null;render();toast("الورقة دي مش راكبة يا معلم");return;}
  selected=tile;render();
  const sides=[...new Set(mine.map(m=>m.side))];
  if(sides.length===1){if(online)sendAction({kind:"move",tile:tile,side:sides[0]});else playMove(0,tile,sides[0]);return;}
@@ -1000,20 +1003,20 @@ function processAction(seat,act){
  if(act.kind==="move"){
   const legal=Engine.legalMoves(st,seat);
   const ok=legal.some(m=>m.side===act.side&&act.tile&&m.tile[0]===act.tile[0]&&m.tile[1]===act.tile[1]);
-  if(!ok)return{ok:false,error:"الطوبة دي مش راكبة يا معلم"};
+  if(!ok)return{ok:false,error:"الورقة دي مش راكبة يا معلم"};
   const res=Engine.applyMove(st,seat,act.tile,act.side);
   resultRes=res||null;
   broadcast({kind:"move",player:seat,tile:act.tile,side:act.side});
   return{ok:true};
  }
  if(act.kind==="draw"){
-  if(Engine.legalMoves(st,seat).length)return{ok:false,error:"عندك طوبة راكبة، العبها يا معلم"};
+  if(Engine.legalMoves(st,seat).length)return{ok:false,error:"عندك ورقة راكبة، العبها يا معلم"};
   if(!Engine.canDraw(st))return{ok:false,error:"مفيش سحب في القعدة دي"};
   Engine.drawTile(st,seat);
   broadcast({kind:"draw",player:seat});return{ok:true};
  }
  if(act.kind==="pass"){
-  if(Engine.legalMoves(st,seat).length)return{ok:false,error:"عندك طوبة راكبة، العبها يا معلم"};
+  if(Engine.legalMoves(st,seat).length)return{ok:false,error:"عندك ورقة راكبة، العبها يا معلم"};
   if(Engine.canDraw(st))return{ok:false,error:"اسحب من الحجر الأول يا معلم"};
   const res=Engine.passTurn(st,seat);resultRes=res||null;
   broadcast({kind:"pass",player:seat});return{ok:true};
@@ -1134,7 +1137,7 @@ function joinRoom(){
    if(!data)return;
    if(data.type==="welcome"){
     settled=true;clearTimeout(timer);mySeat=data.seat;roomChosen=data.chosen;roster=data.roster||[];
-    onlineStatus("دخلت الغرفة، مستنيين الهوست يوزّع الطوب ويبدأ — إيدك هتظهر من عنده على طول");
+    onlineStatus("دخلت الغرفة، مستنيين الهوست يوزّع الورق ويبدأ — إيدك هتظهر من عنده على طول");
     renderLobby();
    }else if(data.type==="lobby"){
     roster=data.roster||roster;roomChosen=data.chosen||roomChosen;renderLobby();
