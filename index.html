@@ -52,13 +52,13 @@ input[type=text],input[type=number]{width:100%;min-height:46px;border-radius:12p
 #boardWrap{perspective:900px}
 #board{position:absolute;inset:2px 4px;transform:rotateX(7deg);transform-origin:50% 100%}
 #chain{position:absolute;inset:0}
-.tile{position:absolute;border-radius:5px;background:linear-gradient(165deg,#EFE5CC,var(--ivory) 55%,#D8C6A2);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 4px rgba(120,95,60,.32),inset 1px 0 2px rgba(120,95,60,.18),0 3px 0 #A98F66,0 5px 0 rgba(85,58,41,.55),0 9px 12px rgba(0,0,0,.45);display:flex;align-items:stretch}
+.tile{direction:ltr;position:absolute;border-radius:5px;background:linear-gradient(165deg,#EFE5CC,var(--ivory) 55%,#D8C6A2);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 4px rgba(120,95,60,.32),inset 1px 0 2px rgba(120,95,60,.18),0 3px 0 #A98F66,0 5px 0 rgba(85,58,41,.55),0 9px 12px rgba(0,0,0,.45);display:flex;align-items:stretch}
 .tile .half{flex:1;position:relative}
 .tile .div{flex:0 0 1px;background:rgba(85,58,41,.42);margin:10% 0;box-shadow:1px 0 0 rgba(255,255,255,.22)}
 .tile.vert{flex-direction:column}
 .tile.vert .div{margin:0 12%}
 .pip{position:absolute;width:14%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 42% 38%,#3A352E,var(--pip) 70%);box-shadow:inset 0 1px 2px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.28);transform:translate(-50%,-50%)}
-.tile.last{outline:2px solid rgba(213,164,78,.9);outline-offset:1px}
+.tile.last{outline:2px solid rgba(213,164,78,.9);outline-offset:1px}.tile.pending{visibility:hidden}
 .endmark{position:absolute;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#F0CD8A,var(--gold));box-shadow:0 0 10px rgba(213,164,78,.8);transform:translate(-50%,-50%);z-index:3;animation:pulse 1.1s ease-in-out infinite}
 @keyframes pulse{50%{transform:translate(-50%,-50%) scale(1.25)}}
 #stock{position:absolute;inset-inline-start:8px;bottom:6px;z-index:4;text-align:center;min-width:68px}
@@ -433,7 +433,7 @@ function renderChain(){
   const a=p.rev?p.c.r:p.c.l,b=p.rev?p.c.l:p.c.r;
   const t=tileEl(a,b,p.dbl);
   t.style.left=p.x+"px";t.style.top=p.y+"px";t.style.width=p.w+"px";t.style.height=p.h+"px";
-  if(st.lastMove&&p.c===st.lastMove.placed)t.classList.add("last");
+  if(st.lastMove&&p.c===st.lastMove.placed)t.classList.add(busy?"pending":"last");
   chain.appendChild(t);
  });
  // علامة على الطرفين المفتوحين
@@ -514,36 +514,52 @@ function save(){try{localStorage.setItem("domino-minya-v5",JSON.stringify({st:st
 function loadSaved(){try{const s=localStorage.getItem("domino-minya-v5");return s?JSON.parse(s):null;}catch(e){return null;}}
 /* ===== حركة الطوبة ~١٠٥٠ms ===== */
 async function flyTile(tile,fromRect,side){
- // نحسب مكان النزول بعد تطبيق النقلة مؤقتًا في التخطيط
  const lay=layoutChain();
  const target=st.lastMove?lay.pos.find(p=>p.c===st.lastMove.placed):null;
  if(!target)return;
+ // الهدف من مستطيل الطوبة المستقرة الفعلي (بعد إسقاط rotateX) عشان النزول ينطبق عليها بالظبط
+ const settledEl=$("chain").children[target.idx];
+ const sr=settledEl?settledEl.getBoundingClientRect():null;
  const board=$("board").getBoundingClientRect();
- const tx=board.left+target.x,ty=board.top+target.y,tw=target.w,th=target.h;
+ const tx=sr?sr.left:board.left+target.x,ty=sr?sr.top:board.top+target.y;
+ const tw=sr?sr.width:target.w,th=sr?sr.height:target.h;
  const a=target.rev?target.c.r:target.c.l,b=target.rev?target.c.l:target.c.r;
- const fly=tileEl(a,b,target.dbl);fly.classList.add("fly");
+ // الطوبة في الإيد طولية والنصفان فوق بعض؛ النزول دوران حقيقي ٩٠° حول Z
+ // اليمين يلف مع عقارب الساعة والشمال عكسه، والدوبل بالعرض من غير لفة.
+ // ترتيب النصفين محسوب عشان النصف المطابق يلاصق الطرف المفتوح دايمًا.
+ const rotDeg=target.dbl?0:(side==="R"?90:-90);
+ const fly=target.dbl?tileEl(a,b,true):(rotDeg>0?tileEl(b,a,true):tileEl(a,b,true));
+ fly.classList.add("fly");
+ // العرض والارتفاع ثابتان طول الطيران — ممنوع تغيير الأبعاد (لا تفرطح)
  fly.style.left=fromRect.left+"px";fly.style.top=fromRect.top+"px";
  fly.style.width=fromRect.width+"px";fly.style.height=fromRect.height+"px";
+ fly.style.transformOrigin="50% 50%";
  document.body.appendChild(fly);
- const dx=tx-fromRect.left,dy=ty-fromRect.top;
- const rot=target.dbl?0:(side==="L"?-4:4);
+ // الحركة بمركز الطوبة عشان بعد اللفة ٩٠° مركزها يقع على مركز مكانها في السلسلة
+ const dx=(tx+tw/2)-(fromRect.left+fromRect.width/2);
+ const dy=(ty+th/2)-(fromRect.top+fromRect.height/2);
+ // الحجم النهائي بمقياس موحّد في آخر مرحلة بس
+ const finalScale=target.dbl?(th/fromRect.height):(tw/fromRect.height);
+ window.__flyDebug={side:side,rot:rotDeg,w:fromRect.width,h:fromRect.height,tw:tw,th:th,a:a,b:b,dbl:target.dbl};
  friction();
  const hand=document.createElement("div");hand.className="flyHand";
  hand.style.left=(fromRect.left+fromRect.width/2-37)+"px";
  hand.style.top=(fromRect.top-34)+"px";
  document.body.appendChild(hand);
  const t0=performance.now();
+ const R=rotDeg;
  const anim=fly.animate([
-  {transform:"translate(0,0) rotate(0deg) scale(1)",boxShadow:"0 6px 10px rgba(0,0,0,.4)",offset:0},
-  {transform:"translate(0,-12px) rotate(0deg) scale(1.03)",boxShadow:"0 14px 18px rgba(0,0,0,.34)",offset:100/1050},
-  {transform:"translate("+(dx*.18)+"px,"+(dy*.1-20)+"px) rotate("+(rot*.3)+"deg) scale(1.05)",boxShadow:"0 18px 22px rgba(0,0,0,.32)",offset:220/1050},
-  {transform:"translate("+(dx*.42)+"px,"+(dy*.32-28)+"px) rotate("+(rot*.6)+"deg) scale(1.06)",boxShadow:"0 20px 24px rgba(0,0,0,.32)",offset:380/1050},
-  {transform:"translate("+(dx*.78)+"px,"+(dy*.68-24)+"px) rotate("+rot+"deg) scale(1.04)",boxShadow:"0 16px 20px rgba(0,0,0,.38)",offset:600/1050},
-  {transform:"translate("+dx+"px,"+(dy-8)+"px) rotate(0deg) scale(1.01)",boxShadow:"0 7px 10px rgba(0,0,0,.5)",offset:780/1050},
-  {transform:"translate("+dx+"px,"+dy+"px) rotate(0deg) scale(1)",boxShadow:"0 3px 5px rgba(0,0,0,.58)",offset:820/1050},
-  {transform:"translate("+dx+"px,"+(dy-1.5)+"px) rotate(0deg) scale(1)",boxShadow:"0 4px 6px rgba(0,0,0,.55)",offset:910/1050},
-  {transform:"translate("+dx+"px,"+dy+"px) rotate(0deg) scale(1)",boxShadow:"0 3px 5px rgba(0,0,0,.55)",offset:1}
- ],{duration:1050,easing:"ease-in-out",fill:"forwards"});
+  {transform:"translate(0,0) rotate(0deg) scale(1)",boxShadow:"0 6px 10px rgba(0,0,0,.4)",easing:"ease-in-out",offset:0},
+  {transform:"translate(0,-12px) rotate(0deg) scale(1.03)",boxShadow:"0 14px 18px rgba(0,0,0,.34)",easing:"ease-in-out",offset:100/1050},
+  {transform:"translate("+(dx*.18)+"px,"+(dy*.1-20)+"px) rotate(0deg) scale(1.05)",boxShadow:"0 18px 22px rgba(0,0,0,.32)",easing:"ease-in-out",offset:220/1050},
+  {transform:"translate("+(dx*.42)+"px,"+(dy*.32-28)+"px) rotate(0deg) scale(1.06)",boxShadow:"0 20px 24px rgba(0,0,0,.32)",easing:"ease-in-out",offset:380/1050},
+  {transform:"translate("+(dx*.78)+"px,"+(dy*.68-24)+"px) rotate("+R+"deg) scale(1.04)",boxShadow:"0 16px 20px rgba(0,0,0,.38)",easing:"ease-in-out",offset:600/1050},
+  {transform:"translate("+dx+"px,"+(dy-8)+"px) rotate("+R+"deg) scale(1.01)",boxShadow:"0 7px 10px rgba(0,0,0,.5)",easing:"ease-in-out",offset:780/1050},
+  {transform:"translate("+dx+"px,"+dy+"px) rotate("+R+"deg) scale(1)",boxShadow:"0 3px 5px rgba(0,0,0,.58)",easing:"ease-in-out",offset:820/1050},
+  {transform:"translate("+dx+"px,"+(dy-1.5)+"px) rotate("+R+"deg) scale(1)",boxShadow:"0 4px 6px rgba(0,0,0,.55)",easing:"ease-in-out",offset:910/1050},
+  {transform:"translate("+dx+"px,"+dy+"px) rotate("+R+"deg) scale(1)",boxShadow:"0 3px 5px rgba(0,0,0,.55)",easing:"ease-in-out",offset:950/1050},
+  {transform:"translate("+dx+"px,"+dy+"px) rotate("+R+"deg) scale("+finalScale+")",boxShadow:"0 3px 5px rgba(0,0,0,.55)",easing:"ease-in-out",offset:1}
+ ],{duration:1050,easing:"linear",fill:"forwards"});
  hand.animate([
   {transform:"translate(0,6px)",opacity:0,offset:0},
   {transform:"translate("+(dx*.18)+"px,"+(dy*.1-14)+"px)",opacity:0,offset:220/1050},
@@ -552,12 +568,10 @@ async function flyTile(tile,fromRect,side){
   {transform:"translate("+dx+"px,"+(dy-4)+"px)",opacity:.95,offset:780/1050},
   {transform:"translate("+dx+"px,"+(dy-16)+"px)",opacity:0,offset:910/1050},
   {transform:"translate("+dx+"px,"+(dy-20)+"px)",opacity:0,offset:1}
- ],{duration:1050,easing:"ease-in-out",fill:"forwards"});
+ ],{duration:1050,easing:"linear",fill:"forwards"});
  setTimeout(()=>{knock(.5);
   const bw=$("boardWrap");bw.animate([{transform:"translateY(0)"},{transform:"translateY(1px)"},{transform:"translateY(0)"}],{duration:90});settle();
  },820);
- fly.animate([{width:fromRect.width+"px",height:fromRect.height+"px"},{width:tw+"px",height:th+"px"}],
-  {duration:1050,easing:"ease-in-out",fill:"forwards"});
  await anim.finished.catch(()=>{});
  window.__lastFlyMs=Math.round(performance.now()-t0);
  fly.remove();hand.remove();
